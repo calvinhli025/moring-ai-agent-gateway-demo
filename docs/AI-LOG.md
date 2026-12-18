@@ -62,7 +62,7 @@ I challenged the design with a concrete timeline: delete starts, the gateway tim
 
 **What I changed**
 
-Each tool now has a `dedupes_call_id` flag. Timeouts and dropped connections are retried only for tools that dedupe. Stubs mark each call ID `in_progress` before acting and count actual `effects`; the planned tests assert `effects == 1`. Calls left running by a crash are still failed rather than resent.
+Each tool now has a `dedupes_call_id` flag. A 5xx, timeout or dropped connection is retried only when the tool is read-only or dedupes, since any of them can follow work the tool already did. Stubs mark each call ID `in_progress` before acting and count actual `effects`; the planned tests assert `effects == 1`. Calls left running by a crash are still failed rather than resent.
 
 ---
 
@@ -133,5 +133,5 @@ One admission transaction: claim, then rate limit, then breaker, then slot. Any 
 
 - Calls left running by a crash are failed, not resent. Resending is safe for tools that dedupe, but failing keeps startup recovery to one UPDATE, and check 5 only needs a final state with no double run.
 - A busy or circuit-open rejection releases the idempotency key, so agents retry with the same key. Nothing ran, so nothing can run twice.
-- Destructive tools follow the same retry rule as every other tool: timeouts are retried when the tool dedupes on `X-Call-Id` (all stubs do), rather than a special no-retry rule.
+- Destructive tools follow the same retry rule as every other tool: a write is retried only when the tool dedupes on `X-Call-Id` (all stubs do), while reads are always retried. No special no-retry rule.
 - Untrusted output is blocked, not just flagged: a wrong shape or an injection phrase never reaches the agent, at the cost of some false positives.
